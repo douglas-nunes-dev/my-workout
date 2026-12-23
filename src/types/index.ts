@@ -25,6 +25,7 @@ export interface Workout {
   name: string // "A1"
   description: string | null // "Peito + Ombro + Tríceps"
   day_of_week: number | null // 0 = Domingo, 1 = Segunda ... 6 = Sábado
+  start_date: string | null // "2027-01-03" = só entra na semana a partir desse dia
   created_at: string
 }
 

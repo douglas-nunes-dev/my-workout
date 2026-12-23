@@ -46,6 +46,10 @@ create table workouts (
   -- (veio da alteração 002-dia-da-semana.sql; quem roda este arquivo do zero
   --  NÃO precisa rodar a 002)
   day_of_week smallint check (day_of_week between 0 and 6),
+  -- data em que o treino entra na semana; vazio = já vale
+  -- (veio da alteração 003-data-de-inicio.sql; quem roda este arquivo do zero
+  --  NÃO precisa rodar a 003)
+  start_date date,
   created_at timestamptz not null default now()
 );
 

@@ -53,6 +53,7 @@ export function WorkoutForm() {
       name: '',
       description: '',
       day_of_week: '',
+      start_date: '',
       exercises: [emptyWorkoutExercise],
     },
   })
@@ -86,6 +87,7 @@ export function WorkoutForm() {
           name: workout.name,
           description: workout.description ?? '',
           day_of_week: workout.day_of_week === null ? '' : String(workout.day_of_week),
+          start_date: workout.start_date ?? '',
           exercises: items.map((item) => {
             return {
               exercise_id: item.exercise_id,
@@ -106,11 +108,16 @@ export function WorkoutForm() {
   async function onSubmit(data: WorkoutFormData) {
     setErrorMessage('')
 
-    // Se o dia escolhido já tem outro treino, pergunta antes de trocar
+    // Se o dia escolhido já tem outro treino com a mesma data de início,
+    // pergunta antes de trocar
     if (data.day_of_week !== '') {
       const dayNumber = Number(data.day_of_week)
       const otherWorkout = allWorkouts.find((workout) => {
-        return workout.day_of_week === dayNumber && workout.id !== id
+        return (
+          workout.day_of_week === dayNumber &&
+          (workout.start_date ?? '') === data.start_date &&
+          workout.id !== id
+        )
       })
 
       if (otherWorkout) {
@@ -209,6 +216,17 @@ export function WorkoutForm() {
               ))}
             </select>
           </div>
+        </div>
+
+        <div>
+          <label htmlFor="start_date" className={labelClass}>
+            Começa em (opcional)
+          </label>
+          <input id="start_date" type="date" {...register('start_date')} className={inputClass} />
+          <p className="mt-1 text-xs text-muted">
+            Nesta data, ele entra no lugar do treino atual do mesmo dia da semana. Só vale com dia
+            da semana escolhido.
+          </p>
         </div>
 
         <div>

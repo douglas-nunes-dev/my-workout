@@ -40,7 +40,8 @@ export async function getWorkoutExercises(workoutId: string) {
 // Cria o treino com seus exercícios e devolve o id gerado
 export async function createWorkout(formData: WorkoutFormData) {
   const dayOfWeek = textToNumberOrNull(formData.day_of_week)
-  await freeDayOfWeek(dayOfWeek, '')
+  const startDate = getStartDate(formData)
+  await freeDayOfWeek(dayOfWeek, startDate, '')
 
   const { data, error } = await supabase
     .from('workouts')
@@ -48,6 +49,7 @@ export async function createWorkout(formData: WorkoutFormData) {
       name: formData.name,
       description: formData.description,
       day_of_week: dayOfWeek,
+      start_date: startDate,
     })
     .select('id')
     .single()
@@ -63,7 +65,8 @@ export async function createWorkout(formData: WorkoutFormData) {
 
 export async function updateWorkout(id: string, formData: WorkoutFormData) {
   const dayOfWeek = textToNumberOrNull(formData.day_of_week)
-  await freeDayOfWeek(dayOfWeek, id)
+  const startDate = getStartDate(formData)
+  await freeDayOfWeek(dayOfWeek, startDate, id)
 
   const { error } = await supabase
     .from('workouts')
@@ -71,6 +74,7 @@ export async function updateWorkout(id: string, formData: WorkoutFormData) {
       name: formData.name,
       description: formData.description,
       day_of_week: dayOfWeek,
+      start_date: startDate,
     })
     .eq('id', id)
 
@@ -137,13 +141,35 @@ async function saveWorkoutExercises(workoutId: string, formData: WorkoutFormData
   }
 }
 
-// Cada dia só tem um treino: tira o dia de outro treino que já esteja nele
-async function freeDayOfWeek(dayOfWeek: number | null, currentWorkoutId: string) {
+// Data de início do formulário. Treino sem dia fixo não tem data ("" vira null)
+function getStartDate(formData: WorkoutFormData) {
+  if (formData.day_of_week === '' || formData.start_date === '') {
+    return null
+  }
+  return formData.start_date
+}
+
+// Cada dia só tem um treino por data de início: tira o dia de outro treino
+// que já esteja no mesmo dia E comece na mesma data.
+// (Datas diferentes podem conviver: a ficha nova entra no lugar da antiga na data.)
+async function freeDayOfWeek(
+  dayOfWeek: number | null,
+  startDate: string | null,
+  currentWorkoutId: string,
+) {
   if (dayOfWeek === null) {
     return
   }
 
-  let query = supabase.from('workouts').update({ day_of_week: null }).eq('day_of_week', dayOfWeek)
+  let query = supabase
+    .from('workouts')
+    .update({ day_of_week: null, start_date: null })
+    .eq('day_of_week', dayOfWeek)
+  if (startDate === null) {
+    query = query.is('start_date', null)
+  } else {
+    query = query.eq('start_date', startDate)
+  }
   if (currentWorkoutId) {
     query = query.neq('id', currentWorkoutId)
   }

@@ -6,6 +6,12 @@ import { useSession } from '../hooks/useSession'
 import { getWorkouts } from '../services/workouts'
 import type { Workout } from '../types'
 import { getGreeting, getTodayText } from '../utils/greeting'
+import {
+  findWorkoutOfDay,
+  formatDateText,
+  isFutureWorkout,
+  toDateText,
+} from '../utils/workoutSchedule'
 
 export function Home() {
   const session = useSession()
@@ -16,6 +22,8 @@ export function Home() {
 
   // Número do dia de hoje: 0 = Domingo, 1 = Segunda ... 6 = Sábado
   const today = new Date().getDay()
+  // Data de hoje: "2027-01-03"
+  const todayText = toDateText(new Date())
 
   // Nome salvo no usuário do Supabase (pode não existir)
   let userName = ''
@@ -35,18 +43,27 @@ export function Home() {
     loadWorkouts()
   }, [])
 
-  // Procura o treino de um dia da semana (ou undefined se for descanso)
-  function findWorkoutOfDay(dayNumber: number) {
-    if (!workouts) {
-      return undefined
-    }
-    return workouts.find((workout) => workout.day_of_week === dayNumber)
-  }
-
-  // Treinos cadastrados sem dia fixo
-  let workoutsWithoutDay: Workout[] = []
+  // Separa os treinos que não estão na semana atual
+  let nextWorkouts: Workout[] = [] // ainda vão começar
+  let otherWorkouts: Workout[] = [] // sem dia fixo ou já substituídos por outro
   if (workouts) {
-    workoutsWithoutDay = workouts.filter((workout) => workout.day_of_week === null)
+    const allWorkouts = workouts
+    nextWorkouts = allWorkouts
+      .filter((workout) => isFutureWorkout(workout, todayText))
+      // Por data e, na mesma data, de segunda a domingo
+      .sort((a, b) => {
+        const byDate = (a.start_date ?? '').localeCompare(b.start_date ?? '')
+        return byDate || ((a.day_of_week ?? 0) + 6) % 7 - ((b.day_of_week ?? 0) + 6) % 7
+      })
+    otherWorkouts = allWorkouts.filter((workout) => {
+      if (isFutureWorkout(workout, todayText)) {
+        return false
+      }
+      if (workout.day_of_week === null) {
+        return true
+      }
+      return findWorkoutOfDay(allWorkouts, workout.day_of_week, todayText) !== workout
+    })
   }
 
   return (
@@ -82,20 +99,40 @@ export function Home() {
               <DayRow
                 short={day.short}
                 isToday={day.number === today}
-                workout={findWorkoutOfDay(day.number)}
+                workout={findWorkoutOfDay(workouts, day.number, todayText)}
               />
             </li>
           ))}
         </ul>
       )}
 
-      {workoutsWithoutDay.length > 0 && (
+      {nextWorkouts.length > 0 && (
+        <>
+          <h2 className="mt-8 mb-3 text-sm font-semibold tracking-wide text-muted">
+            PRÓXIMOS TREINOS
+          </h2>
+          <ul className="space-y-2">
+            {nextWorkouts.map((workout) => (
+              <li key={workout.id}>
+                <DayRow
+                  short={weekDays.find((day) => day.number === workout.day_of_week)?.short ?? '—'}
+                  isToday={false}
+                  workout={workout}
+                  note={`Começa em ${formatDateText(workout.start_date ?? '')}`}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {otherWorkouts.length > 0 && (
         <>
           <h2 className="mt-8 mb-3 text-sm font-semibold tracking-wide text-muted">
             OUTROS TREINOS
           </h2>
           <ul className="space-y-2">
-            {workoutsWithoutDay.map((workout) => (
+            {otherWorkouts.map((workout) => (
               <li key={workout.id}>
                 <DayRow short="—" isToday={false} workout={workout} />
               </li>
@@ -111,10 +148,11 @@ interface DayRowProps {
   short: string // "SEG"
   isToday: boolean
   workout: Workout | undefined // undefined = descanso
+  note?: string // texto extra, ex.: "Começa em 03/01/2027"
 }
 
 // Uma linha da divisão semanal: "SEG  A1 · Peito + Ombro + Tríceps  >"
-function DayRow({ short, isToday, workout }: DayRowProps) {
+function DayRow({ short, isToday, workout, note }: DayRowProps) {
   // Cores: dia de hoje em azul, os outros em branco
   let boxClass = 'flex items-center gap-4 rounded-lg border p-4 '
   if (isToday) {
@@ -151,6 +189,7 @@ function DayRow({ short, isToday, workout }: DayRowProps) {
             {workout.description}
           </p>
         )}
+        {note && <p className="text-sm text-primary">{note}</p>}
       </div>
       <ChevronRight size={20} />
     </Link>

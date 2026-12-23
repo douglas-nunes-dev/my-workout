@@ -17,6 +17,7 @@ export const workoutSchema = z.object({
   name: z.string().trim().min(1, 'Informe o nome do treino'),
   description: z.string(),
   day_of_week: z.string(), // "" = sem dia fixo, "0" a "6" = dia da semana
+  start_date: z.string(), // "" = já vale, "2027-01-03" = começa nesse dia
   exercises: z.array(workoutExerciseSchema).min(1, 'Adicione pelo menos um exercício'),
 })
 
@@ -34,6 +35,7 @@ export interface WorkoutFormData {
   name: string // "A1"
   description: string // "Peito + Ombro + Tríceps"
   day_of_week: string
+  start_date: string // "2027-01-03" ou "" (vazio)
   exercises: WorkoutExerciseFormData[]
 }
 
