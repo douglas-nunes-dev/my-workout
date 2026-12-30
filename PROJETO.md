@@ -2,8 +2,9 @@
 
 ## 1. Visão geral
 
-Aplicação web pessoal para cadastrar e consultar minhas séries de musculação,
-com atalho para vídeos de execução de cada exercício no YouTube.
+Aplicação web para cadastrar e consultar séries de musculação e acompanhar a evolução das
+cargas, com atalho para vídeos de execução de cada exercício no YouTube. Começou só para mim;
+agora outras pessoas (ex.: um amigo) também podem criar conta, cada uma com os próprios dados.
 
 Os dados ficam **na nuvem (Supabase)**: cadastro no computador e consulto no
 celular, na academia, com login.
@@ -36,7 +37,8 @@ Versões instaladas em outubro/2026 (a lista exata fica no `package.json` e no `
 | --- | --- |
 | **Supabase** | "Backend pronto": API automática, login e regras de segurança |
 | ↳ **PostgreSQL** | O banco de dados (relacional, SQL; parente do MySQL) |
-| ↳ **Supabase Auth** | Login com e-mail e senha |
+| ↳ **Supabase Auth** | Login, cadastro com confirmação por e-mail e troca de senha |
+| **Gmail** (SMTP) | Envia os e-mails de confirmação e de troca de senha |
 | ↳ **RLS** (Row Level Security) | Cada usuário só vê e altera os próprios dados |
 | **Vercel** | Hospeda o site; publica sozinho a cada `git push` |
 | **YouTube** (só link de busca, sem API) | Botão "Ver no YouTube" de cada exercício |
@@ -84,6 +86,7 @@ O código fica no GitHub; a cada `git push` a Vercel publica a nova versão sozi
 ### MVP (versão 1)
 - [x] **Login** com e-mail e senha
 - [x] **Cadastro** aberto pela tela de login, com confirmação por e-mail (cada pessoa só vê os próprios dados)
+- [x] **Conta nova já começa com a lista de exercícios** da conta principal (uma cópia, sem as observações)
 - [x] **Esqueci minha senha**: link por e-mail para criar uma senha nova
 - [x] Cadastrar, editar e excluir **exercícios** (nome, grupo muscular, observações), com botão "Salvar e cadastrar outro"
 - [x] **Não permite exercícios com o mesmo nome** (sem diferenciar maiúsculas/minúsculas), para não
@@ -92,17 +95,17 @@ O código fica no GitHub; a cada `git push` a Vercel publica a nova versão sozi
 - [x] Botão **"Ver no YouTube"** em cada exercício: abre a busca do YouTube pelo nome do exercício
   (no lugar do upload de fotos/vídeos, que daria muito trabalho manual)
 - [x] Cadastrar **treinos** (ex.: A1, B1, C1) com uma lista de exercícios e o **dia da semana**
+- [x] **Data de início** do treino: a ficha nova entra no lugar da antiga, no mesmo dia da semana, a partir da data escolhida
 - [x] Definir em cada exercício do treino: séries, repetições e descanso (a **carga** é editada na tela do treino)
 - [x] Tela inicial com **saudação** ("Bom dia, Douglas!"), data de hoje e a **divisão semanal** (hoje destacado; dia sem treino = Descanso)
 - [x] Tela de **visualização do treino** para usar na academia (mobile first): cartões que abrem/fecham,
   editar carga, **concluir exercício** (✓), barra de progresso e **finalizar treino**
 - [x] **Modo diurno e noturno** (botão ☀️/🌙; noturno em cinza escuro + verde `#00E676`)
 - [x] App publicado na internet: https://my-workout-ten-gilt.vercel.app
-
 - [x] Aba **Cargas**: evolução das cargas em % por grupo muscular e por exercício, com filtro por treino
 
 ### Versão 2 (ideias)
-- [ ] Registrar treino realizado no banco (histórico de cargas). Hoje os ✓ do dia ficam só no
+- [ ] Registrar no banco os treinos realizados (o histórico de cargas já existe). Hoje os ✓ do dia ficam só no
   aparelho (localStorage) e zeram no dia seguinte
 - [ ] Gráfico de evolução de carga por exercício
 - [ ] Cronômetro de descanso
@@ -113,20 +116,24 @@ O código fica no GitHub; a cada `git push` a Vercel publica a nova versão sozi
 ## 4. Banco de dados
 
 O script completo está em [`supabase/schema.sql`](supabase/schema.sql).
-Alterações feitas depois ficam em arquivos numerados (`supabase/002-...sql`).
+Alterações feitas depois ficam em arquivos numerados (`supabase/002-...sql`). Para montar o banco
+do zero: rodar o `schema.sql` (já inclui a 002 e a 003) e depois a 004 e a 005.
 
 ```
 exercises ──< exercise_media              (um exercício tem várias mídias)
     │
-    └──< workout_exercises >── workouts   (um treino tem vários exercícios)
+    ├──< workout_exercises >── workouts   (um treino tem vários exercícios)
+    │
+    └──< weight_logs                      (histórico de cargas do exercício)
 ```
 
 | Tabela              | Campos principais                                                          |
 | ------------------- | -------------------------------------------------------------------------- |
 | `exercises`         | id, name, muscle_group, notes, created_at                                  |
 | `exercise_media`    | id, exercise_id, type (`imagem`/`video`/`youtube`), file_path, url         |
-| `workouts`          | id, name, description, day_of_week, created_at                             |
+| `workouts`          | id, name, description, day_of_week, start_date, created_at                 |
 | `workout_exercises` | id, workout_id, exercise_id, sets, reps, weight_kg, rest_seconds, position |
+| `weight_logs`       | id, exercise_id, workout_id, weight_kg, logged_on (data)                   |
 
 Todas as tabelas têm `user_id`, preenchido automaticamente com o usuário logado.
 
@@ -198,6 +205,7 @@ interface Workout {
   name: string          // "A1"
   description: string | null  // "Peito + Ombro + Tríceps"
   day_of_week: number | null  // 0 = Domingo, 1 = Segunda ... 6 = Sábado
+  start_date: string | null   // "2027-01-03" = só entra na semana a partir desse dia
   created_at: string
 }
 
@@ -210,6 +218,15 @@ interface WorkoutExercise {
   weight_kg: number | null
   rest_seconds: number | null
   position: number      // ordem no treino
+}
+
+interface WeightProgress {  // view weight_progress
+  workout_id: string
+  exercise_id: string
+  first_weight: number  // primeira carga anotada
+  last_weight: number   // carga atual
+  first_date: string    // "2027-01-03"
+  last_date: string
 }
 ```
 
@@ -282,23 +299,51 @@ aparelho (se a página recarregar, não se perdem). Exercícios do grupo **Cardi
 só a duração (sem séries, carga, intervalo e "Editar carga"). No futuro, o quadrado com o
 número pode mostrar a miniatura de um vídeo fixado (ideia da versão 2).
 
+**Tela Cargas: evolução** (`/cargas`)
+
+```
+Treino: [ Todos os treinos        ⌄ ]
+┌───────────────────────────────────┐
+│           Evolução média          │
+│              +11,3%               │
+└───────────────────────────────────┘
+POR GRUPO MUSCULAR
+┌───────────────────────────────────┐
+│ Peito · 2 exercícios      +25%  ⌃ │ ◄ aberto
+│   Crossover                 +25%  │
+│   10 kg → 12,5 kg                 │
+│   A1 · desde 30/12/2026           │
+│   Supino reto               +25%  │
+│   20 kg → 25 kg                   │
+│   A1 · desde 30/12/2026           │
+├───────────────────────────────────┤
+│ Costas · 1 exercício       -5%  ⌄ │
+└───────────────────────────────────┘
+```
+
+A carga continua sendo editada na tela do treino ("Editar carga"). O histórico começou em
+30/12/2026: antes disso o app não guardava as cargas antigas.
+
 ## 6. Estrutura de pastas
 
 ```
 supabase/
-├── schema.sql              # script das tabelas, segurança e storage
-└── 002-dia-da-semana.sql   # alteração: coluna day_of_week
+├── schema.sql                             # script das tabelas, segurança e storage
+├── 002-dia-da-semana.sql                  # coluna day_of_week
+├── 003-data-de-inicio.sql                 # coluna start_date
+├── 004-exercicios-para-novos-usuarios.sql # copia os exercícios para contas novas
+└── 005-historico-de-cargas.sql            # histórico e resumo das cargas
 src/
 ├── components/      # Layout, AuthLayout, AuthField, ResendConfirmation, PageTitle, RequireAuth (porteiro do login), ThemeToggle (☀️/🌙), YoutubeButton
 ├── constants/       # listas fixas (grupos musculares, incluindo Cardio; dias da semana)
 ├── pages/           # uma tela por arquivo
 ├── lib/
 │   └── supabase.ts  # conexão com o Supabase
-├── services/        # funções que leem/gravam no Supabase (auth.ts, exercises.ts, workouts.ts...)
+├── services/        # funções que leem/gravam no Supabase (auth.ts, exercises.ts, weights.ts, workouts.ts)
 ├── hooks/           # hooks (useSession...)
 ├── schemas/         # validação dos formulários (Zod)
 ├── types/           # interfaces TypeScript (seção 4)
-├── utils/           # funções auxiliares (saudação, progresso do treino do dia, link do YouTube)
+├── utils/           # funções auxiliares (saudação, progresso do treino do dia, treino de cada data, % das cargas, link do YouTube)
 ├── App.tsx          # rotas
 ├── index.css        # Tailwind + cores do tema (diurno e noturno)
 └── main.tsx
@@ -325,11 +370,13 @@ Se mudar alguma, é preciso fazer **Redeploy** lá.
 O cadastro só funciona com estes itens configurados em **Authentication**:
 
 1. **SMTP próprio** (Emails → SMTP Settings): o e-mail padrão do Supabase só envia para
-   membros da organização, então outras pessoas não receberiam a confirmação.
+   membros da organização, então outras pessoas não receberiam a confirmação. Usa o Gmail (`smtp.gmail.com`, porta 587)
+   com uma **senha de app** do Google, que fica só no painel, nunca no código.
 2. **URL Configuration**: Site URL = `https://my-workout-ten-gilt.vercel.app`; em Redirect URLs,
    `https://my-workout-ten-gilt.vercel.app/**` e `http://localhost:5173/**`.
 3. **Sign In / Providers**: "Allow new users to sign up" e "Confirm email" ligados.
    Para fechar o cadastro, basta desligar o primeiro (quem já tem conta continua entrando).
+4. **Emails → Templates**: "Confirm sign up" e "Reset password" traduzidos para o português.
 
 ### Rodar o projeto em outro computador
 
@@ -368,6 +415,11 @@ No dia a dia: `git pull` antes de começar e `git push` ao terminar
 14. [x] Bloquear exercícios com nome repetido (`ilike` antes de salvar)
 15. [x] Cardio no fim do treino (grupo "Cardio", exibe só a duração)
 16. [x] Cadastro de novos usuários: telas e painel do Supabase configurados (seção 6)
+17. [x] Data de início dos treinos (`003`)
+18. [x] Conta nova começa com a lista de exercícios (`004`)
+19. [x] E-mails de confirmação e de troca de senha em português
+20. [x] Aba Cargas, com histórico gravado pelo banco (`005`)
+21. [ ] Testar o cadastro de ponta a ponta com um e-mail de verdade
 
 ## 8. Convenções
 
