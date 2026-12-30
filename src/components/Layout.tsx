@@ -51,6 +51,9 @@ export function Layout() {
           <NavLink to="/exercicios" className={getNavClass}>
             Exercícios
           </NavLink>
+          <NavLink to="/cargas" className={getNavClass}>
+            Cargas
+          </NavLink>
         </div>
       </nav>
     </div>

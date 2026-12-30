@@ -40,3 +40,13 @@ export interface WorkoutExercise {
   rest_seconds: number | null // descanso
   position: number // ordem no treino
 }
+
+// Evolução da carga de um exercício em um treino (view weight_progress)
+export interface WeightProgress {
+  workout_id: string
+  exercise_id: string
+  first_weight: number // primeira carga anotada
+  last_weight: number // carga atual
+  first_date: string // "2027-01-03"
+  last_date: string
+}

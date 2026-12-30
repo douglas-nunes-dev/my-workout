@@ -10,6 +10,7 @@ import { Login } from './pages/Login'
 import { NewPassword } from './pages/NewPassword'
 import { NotFound } from './pages/NotFound'
 import { SignUp } from './pages/SignUp'
+import { Weights } from './pages/Weights'
 import { WorkoutDetail } from './pages/WorkoutDetail'
 import { WorkoutForm } from './pages/WorkoutForm'
 
@@ -37,6 +38,7 @@ const router = createBrowserRouter([
       { path: 'exercicios/novo', element: <ExerciseForm /> },
       { path: 'exercicios/:id', element: <ExerciseDetail /> },
       { path: 'exercicios/:id/editar', element: <ExerciseForm /> },
+      { path: 'cargas', element: <Weights /> },
       { path: '*', element: <NotFound /> },
     ],
   },

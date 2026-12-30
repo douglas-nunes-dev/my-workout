@@ -99,6 +99,8 @@ O código fica no GitHub; a cada `git push` a Vercel publica a nova versão sozi
 - [x] **Modo diurno e noturno** (botão ☀️/🌙; noturno em cinza escuro + verde `#00E676`)
 - [x] App publicado na internet: https://my-workout-ten-gilt.vercel.app
 
+- [x] Aba **Cargas**: evolução das cargas em % por grupo muscular e por exercício, com filtro por treino
+
 ### Versão 2 (ideias)
 - [ ] Registrar treino realizado no banco (histórico de cargas). Hoje os ✓ do dia ficam só no
   aparelho (localStorage) e zeram no dia seguinte
@@ -149,6 +151,12 @@ exercício não conta. A regra está só no app (em `services/exercises.ts`), n�
 **Conta nova já começa com exercícios:** um gatilho (*trigger*) no banco copia o nome e o grupo
 muscular dos exercícios da conta principal para quem se cadastra (`supabase/004-exercicios-para-novos-usuarios.sql`).
 É uma cópia: cada pessoa edita e exclui os seus. As observações não são copiadas.
+
+**Histórico de cargas** (`supabase/005-historico-de-cargas.sql`): a tabela `weight_logs` guarda uma
+carga por dia para cada exercício de cada treino. Quem grava é um gatilho (*trigger*) do banco quando a
+carga muda, não o app. A view `weight_progress` resume a primeira e a última carga. Evolução do exercício
+= (atual − primeira) ÷ primeira; a do grupo é a média dos exercícios. Excluir o treino não apaga o
+histórico; excluir o exercício apaga.
 
 **Cardio:** não tem tabela própria. É um exercício com grupo muscular `Cardio`, adicionado
 por último no treino dos dias em que é feito, com **1 série** e a **duração no campo
@@ -221,6 +229,7 @@ interface WorkoutExercise {
 | `/exercicios/novo`       | Cadastrar exercício                  |
 | `/exercicios/:id`        | Detalhe do exercício (+ Ver no YouTube) |
 | `/exercicios/:id/editar` | Editar exercício                     |
+| `/cargas`                | Evolução das cargas por grupo muscular |
 | `*` (qualquer outra)     | Página não encontrada                |
 
 Se não estiver logado, qualquer outra rota redireciona para `/login`.
