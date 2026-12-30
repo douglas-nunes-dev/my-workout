@@ -1,20 +1,30 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Dumbbell } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate } from 'react-router'
-import { ThemeToggle } from '../components/ThemeToggle'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { AuthField } from '../components/AuthField'
+import { AuthLayout } from '../components/AuthLayout'
+import { ResendConfirmation } from '../components/ResendConfirmation'
 import { useSession } from '../hooks/useSession'
-import { supabase } from '../lib/supabase'
 import { loginSchema, type LoginFormData } from '../schemas/loginSchema'
+import { getAuthErrorMessage, isEmailNotConfirmed, signIn } from '../services/auth'
 
-const inputClass =
-  'w-full rounded-lg border border-line bg-card px-3 py-2 focus:border-primary focus:outline-hidden'
+// Quando o link do e-mail venceu ou já foi usado, o Supabase abre esta tela
+// com o erro no fim do endereço: /login#error=access_denied&error_code=otp_expired
+function getLinkError() {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  if (params.get('error')) {
+    return 'O link do e-mail venceu ou já foi usado. Tente entrar; se precisar, peça outro link.'
+  }
+  return ''
+}
 
 export function Login() {
   const session = useSession()
   const navigate = useNavigate()
-  const [loginError, setLoginError] = useState('')
+  const [loginError, setLoginError] = useState(getLinkError)
+  // E-mail que ainda falta confirmar (mostra o botão de reenviar)
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('')
 
   const {
     register,
@@ -27,18 +37,17 @@ export function Login() {
 
   async function onSubmit(data: LoginFormData) {
     setLoginError('')
+    setUnconfirmedEmail('')
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: data.email,
-      password: data.password,
-    })
-
-    if (error) {
-      setLoginError('E-mail ou senha incorretos.')
-      return
+    try {
+      await signIn(data.email, data.password)
+      navigate('/')
+    } catch (error) {
+      setLoginError(getAuthErrorMessage(error))
+      if (isEmailNotConfirmed(error)) {
+        setUnconfirmedEmail(data.email)
+      }
     }
-
-    navigate('/')
   }
 
   // Se já está logado, não precisa ver a tela de login
@@ -47,64 +56,52 @@ export function Login() {
   }
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center bg-page px-4 text-ink">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle className="text-muted hover:text-ink" />
-      </div>
+    <AuthLayout>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <AuthField
+          id="email"
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          registration={register('email')}
+          error={errors.email?.message}
+        />
+        <AuthField
+          id="password"
+          label="Senha"
+          type="password"
+          autoComplete="current-password"
+          registration={register('password')}
+          error={errors.password?.message}
+        />
 
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-2">
-          <Dumbbell size={40} className="text-primary" />
-          <h1 className="text-2xl font-bold">My Workout</h1>
-        </div>
+        {loginError && (
+          <p className="rounded-lg bg-danger-soft p-2 text-center text-sm text-danger">{loginError}</p>
+        )}
 
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4 rounded-lg border border-line bg-card p-6"
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full rounded-lg bg-primary py-2 font-medium text-on-primary glow hover:bg-primary-hover disabled:opacity-50"
         >
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium">
-              E-mail
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              {...register('email')}
-              className={inputClass}
-            />
-            {errors.email && <p className="mt-1 text-sm text-danger">{errors.email.message}</p>}
-          </div>
+          {isSubmitting ? 'Entrando...' : 'Entrar'}
+        </button>
+      </form>
 
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium">
-              Senha
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              {...register('password')}
-              className={inputClass}
-            />
-            {errors.password && (
-              <p className="mt-1 text-sm text-danger">{errors.password.message}</p>
-            )}
-          </div>
+      {unconfirmedEmail && <ResendConfirmation email={unconfirmedEmail} />}
 
-          {loginError && (
-            <p className="rounded-lg bg-danger-soft p-2 text-center text-sm text-danger">{loginError}</p>
-          )}
+      <p className="text-center text-sm">
+        <Link to="/esqueci-senha" className="text-muted hover:text-ink">
+          Esqueci minha senha
+        </Link>
+      </p>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-lg bg-primary py-2 font-medium text-on-primary glow hover:bg-primary-hover disabled:opacity-50"
-          >
-            {isSubmitting ? 'Entrando...' : 'Entrar'}
-          </button>
-        </form>
-      </div>
-    </div>
+      <Link
+        to="/cadastro"
+        className="block w-full rounded-lg border border-line py-2 text-center font-medium hover:bg-hover"
+      >
+        Criar conta
+      </Link>
+    </AuthLayout>
   )
 }

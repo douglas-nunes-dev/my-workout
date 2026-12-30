@@ -82,7 +82,9 @@ O código fica no GitHub; a cada `git push` a Vercel publica a nova versão sozi
 ## 3. Funcionalidades
 
 ### MVP (versão 1)
-- [x] **Login** com e-mail e senha (só eu uso o app)
+- [x] **Login** com e-mail e senha
+- [x] **Cadastro** aberto pela tela de login, com confirmação por e-mail (cada pessoa só vê os próprios dados)
+- [x] **Esqueci minha senha**: link por e-mail para criar uma senha nova
 - [x] Cadastrar, editar e excluir **exercícios** (nome, grupo muscular, observações), com botão "Salvar e cadastrar outro"
 - [x] **Não permite exercícios com o mesmo nome** (sem diferenciar maiúsculas/minúsculas), para não
   excluir o exercício errado por engano
@@ -203,7 +205,10 @@ interface WorkoutExercise {
 
 | Rota                     | Tela                                 |
 | ------------------------ | ------------------------------------ |
-| `/login`                 | Login (única tela sem estar logado)  |
+| `/login`                 | Login (sem estar logado)             |
+| `/cadastro`              | Criar conta (sem estar logado)       |
+| `/esqueci-senha`         | Pedir o link para trocar a senha (sem estar logado) |
+| `/nova-senha`            | Criar senha nova (aberta pelo link do e-mail) |
 | `/`                      | Divisão semanal (treino de cada dia) |
 | `/treinos/novo`          | Criar treino                         |
 | `/treinos/:id`           | Ver treino (modo academia)           |
@@ -214,7 +219,7 @@ interface WorkoutExercise {
 | `/exercicios/:id/editar` | Editar exercício                     |
 | `*` (qualquer outra)     | Página não encontrada                |
 
-Se não estiver logado, qualquer rota redireciona para `/login`.
+Se não estiver logado, qualquer outra rota redireciona para `/login`.
 
 ### Como as telas principais ficam
 
@@ -271,12 +276,12 @@ supabase/
 ├── schema.sql              # script das tabelas, segurança e storage
 └── 002-dia-da-semana.sql   # alteração: coluna day_of_week
 src/
-├── components/      # Layout, PageTitle, RequireAuth (porteiro do login), ThemeToggle (☀️/🌙), YoutubeButton
+├── components/      # Layout, AuthLayout, AuthField, ResendConfirmation, PageTitle, RequireAuth (porteiro do login), ThemeToggle (☀️/🌙), YoutubeButton
 ├── constants/       # listas fixas (grupos musculares, incluindo Cardio; dias da semana)
 ├── pages/           # uma tela por arquivo
 ├── lib/
 │   └── supabase.ts  # conexão com o Supabase
-├── services/        # funções que leem/gravam no Supabase (exercises.ts, workouts.ts...)
+├── services/        # funções que leem/gravam no Supabase (auth.ts, exercises.ts, workouts.ts...)
 ├── hooks/           # hooks (useSession...)
 ├── schemas/         # validação dos formulários (Zod)
 ├── types/           # interfaces TypeScript (seção 4)
@@ -302,6 +307,17 @@ A chave *publishable* pode ficar no navegador, porque quem protege os dados é o
 As mesmas duas variáveis estão cadastradas na Vercel (Settings → Environment Variables).
 Se mudar alguma, é preciso fazer **Redeploy** lá.
 
+### Configuração do cadastro (painel do Supabase)
+
+O cadastro só funciona com estes itens configurados em **Authentication**:
+
+1. **SMTP próprio** (Emails → SMTP Settings): o e-mail padrão do Supabase só envia para
+   membros da organização, então outras pessoas não receberiam a confirmação.
+2. **URL Configuration**: Site URL = `https://my-workout-ten-gilt.vercel.app`; em Redirect URLs,
+   `https://my-workout-ten-gilt.vercel.app/**` e `http://localhost:5173/**`.
+3. **Sign In / Providers**: "Allow new users to sign up" e "Confirm email" ligados.
+   Para fechar o cadastro, basta desligar o primeiro (quem já tem conta continua entrando).
+
 ### Rodar o projeto em outro computador
 
 ```bash
@@ -325,7 +341,8 @@ No dia a dia: `git pull` antes de começar e `git push` ao terminar
    - criar conta e projeto em supabase.com
    - rodar `supabase/schema.sql` no SQL Editor
    - criar meu usuário em Authentication → Users
-   - desativar novos cadastros (Authentication → Sign In / Providers → "Allow new users to sign up")
+   - desativar novos cadastros (Authentication → Sign In / Providers → "Allow new users to sign up");
+     mudou no passo 16
    - copiar URL e publishable key para o `.env.local`
 6. [x] Conectar o app ao Supabase (`@supabase/supabase-js`)
 7. [x] Tela de login e proteção das rotas
@@ -337,6 +354,7 @@ No dia a dia: `git pull` antes de começar e `git push` ao terminar
 13. [ ] Ajustes visuais e responsividade (tema escuro ✅ feito: cinza escuro + verde #00E676, botão ☀️/🌙)
 14. [x] Bloquear exercícios com nome repetido (`ilike` antes de salvar)
 15. [x] Cardio no fim do treino (grupo "Cardio", exibe só a duração)
+16. [x] Cadastro de novos usuários: telas e painel do Supabase configurados (seção 6)
 
 ## 8. Convenções
 
