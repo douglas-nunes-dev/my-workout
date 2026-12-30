@@ -20,7 +20,7 @@ import {
   getWorkouts,
   updateWorkout,
 } from '../services/workouts'
-import type { Exercise, Workout } from '../types'
+import type { Exercise, Workout, WorkoutExercise } from '../types'
 
 const inputClass =
   'w-full rounded-lg border border-line bg-card px-3 py-2 focus:border-primary focus:outline-hidden'
@@ -37,6 +37,8 @@ export function WorkoutForm() {
   const [allExercises, setAllExercises] = useState<Exercise[] | undefined>(undefined)
   // Todos os treinos (para avisar se o dia já está ocupado)
   const [allWorkouts, setAllWorkouts] = useState<Workout[]>([])
+  // Exercícios que o treino já tinha ao abrir a edição (com as cargas)
+  const [savedItems, setSavedItems] = useState<WorkoutExercise[]>([])
 
   // Se a URL tem id, estamos editando; senão, criando
   const isEditing = Boolean(id)
@@ -45,6 +47,7 @@ export function WorkoutForm() {
     register,
     handleSubmit,
     reset,
+    setValue,
     control,
     formState: { errors, isSubmitting },
   } = useForm<WorkoutFormData>({
@@ -81,6 +84,7 @@ export function WorkoutForm() {
           return
         }
         const items = await getWorkoutExercises(id)
+        setSavedItems(items)
 
         // Preenche o formulário (os números viram texto)
         reset({
@@ -104,6 +108,17 @@ export function WorkoutForm() {
     }
     loadData()
   }, [id, reset])
+
+  // Ao trocar o exercício de uma linha, a carga do antigo não pode ficar no novo.
+  // Se o exercício escolhido já estava no treino, volta a carga dele; senão, fica vazia.
+  function handleExerciseChange(index: number, exerciseId: string) {
+    const savedItem = savedItems.find((item) => item.exercise_id === exerciseId)
+    let weightText = ''
+    if (savedItem && savedItem.weight_kg !== null) {
+      weightText = String(savedItem.weight_kg)
+    }
+    setValue(`exercises.${index}.weight_kg`, weightText)
+  }
 
   async function onSubmit(data: WorkoutFormData) {
     setErrorMessage('')
@@ -289,7 +304,12 @@ export function WorkoutForm() {
                 </div>
 
                 {/* Escolher o exercício (separado por grupo muscular) */}
-                <select {...register(`exercises.${index}.exercise_id`)} className={inputClass}>
+                <select
+                  {...register(`exercises.${index}.exercise_id`, {
+                    onChange: (event) => handleExerciseChange(index, event.target.value),
+                  })}
+                  className={inputClass}
+                >
                   <option value="">Escolha o exercício...</option>
                   {muscleGroups.map((group) => {
                     const exercisesOfGroup = (allExercises ?? []).filter(
