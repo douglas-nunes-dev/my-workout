@@ -103,6 +103,7 @@ O código fica no GitHub; a cada `git push` a Vercel publica a nova versão sozi
 - [x] **Modo diurno e noturno** (botão ☀️/🌙; noturno em cinza escuro + verde `#00E676`)
 - [x] App publicado na internet: https://my-workout-ten-gilt.vercel.app
 - [x] Aba **Cargas**: evolução das cargas em % por grupo muscular e por exercício, com filtro por treino
+  e **gráfico de barras por semana** (geral e de cada grupo)
 
 ### Versão 2 (ideias)
 - [ ] Registrar no banco os treinos realizados (o histórico de cargas já existe). Hoje os ✓ do dia ficam só no
@@ -306,10 +307,12 @@ Treino: [ Todos os treinos        ⌄ ]
 ┌───────────────────────────────────┐
 │           Evolução média          │
 │              +11,3%               │
+│   gráfico: uma barra por semana   │
 └───────────────────────────────────┘
 POR GRUPO MUSCULAR
 ┌───────────────────────────────────┐
 │ Peito · 2 exercícios      +25%  ⌃ │ ◄ aberto
+│   gráfico só do Peito             │
 │   Crossover                 +25%  │
 │   10 kg → 12,5 kg                 │
 │   A1 · desde 30/12/2026           │
@@ -324,6 +327,11 @@ POR GRUPO MUSCULAR
 A carga continua sendo editada na tela do treino ("Editar carga"). O histórico começou em
 30/12/2026: antes disso o app não guardava as cargas antigas.
 
+**Gráfico por semana** (`components/WeeklyChart.tsx`, feito só com HTML e Tailwind, sem biblioteca):
+mostra até 8 semanas (segunda a domingo). Cada barra é a evolução média até o fim da semana, contando
+só os exercícios que já tinham carga anotada. Tocar na barra mostra o valor; queda aparece em vermelho,
+abaixo do zero. O cálculo fica em `utils/weeklyProgress.ts`.
+
 ## 6. Estrutura de pastas
 
 ```
@@ -334,7 +342,7 @@ supabase/
 ├── 004-exercicios-para-novos-usuarios.sql # copia os exercícios para contas novas
 └── 005-historico-de-cargas.sql            # histórico e resumo das cargas
 src/
-├── components/      # Layout, AuthLayout, AuthField, ResendConfirmation, PageTitle, RequireAuth (porteiro do login), ThemeToggle (☀️/🌙), YoutubeButton
+├── components/      # Layout, AuthLayout, AuthField, ResendConfirmation, PageTitle, RequireAuth (porteiro do login), ThemeToggle (☀️/🌙), WeeklyChart (gráfico), YoutubeButton
 ├── constants/       # listas fixas (grupos musculares, incluindo Cardio; dias da semana)
 ├── pages/           # uma tela por arquivo
 ├── lib/
@@ -419,7 +427,8 @@ No dia a dia: `git pull` antes de começar e `git push` ao terminar
 18. [x] Conta nova começa com a lista de exercícios (`004`)
 19. [x] E-mails de confirmação e de troca de senha em português
 20. [x] Aba Cargas, com histórico gravado pelo banco (`005`)
-21. [ ] Testar o cadastro de ponta a ponta com um e-mail de verdade
+21. [x] Gráfico de evolução por semana na aba Cargas
+22. [ ] Testar o cadastro de ponta a ponta com um e-mail de verdade
 
 ## 8. Convenções
 

@@ -1,18 +1,21 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PageTitle } from '../components/PageTitle'
+import { WeeklyChart } from '../components/WeeklyChart'
 import { muscleGroups } from '../constants/muscleGroups'
 import { getExercises } from '../services/exercises'
-import { getWeightProgress } from '../services/weights'
+import { getWeightLogs, getWeightProgress } from '../services/weights'
 import { getWorkouts } from '../services/workouts'
-import type { Exercise, WeightProgress, Workout } from '../types'
+import type { Exercise, WeightLog, WeightProgress, Workout } from '../types'
 import { formatPercent, formatWeight, getAveragePercent, getPercent } from '../utils/weightProgress'
-import { formatDateText } from '../utils/workoutSchedule'
+import { getWeeklyPercents } from '../utils/weeklyProgress'
+import { formatDateText, toDateText } from '../utils/workoutSchedule'
 
 // Aba "Cargas": evolução das cargas por grupo muscular
 export function Weights() {
   // undefined = carregando
   const [progress, setProgress] = useState<WeightProgress[] | undefined>(undefined)
+  const [logs, setLogs] = useState<WeightLog[]>([])
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [errorMessage, setErrorMessage] = useState('')
@@ -27,7 +30,9 @@ export function Weights() {
       try {
         const exercisesResult = await getExercises()
         const workoutsResult = await getWorkouts()
+        const logsResult = await getWeightLogs()
         const progressResult = await getWeightProgress()
+        setLogs(logsResult)
         setExercises(exercisesResult)
         setWorkouts(workoutsResult)
         setProgress(progressResult)
@@ -57,6 +62,8 @@ export function Weights() {
       </>
     )
   }
+
+  const todayText = toDateText(new Date())
 
   // Só as cargas do treino escolhido
   const visibleItems = progress.filter((item) => {
@@ -125,7 +132,8 @@ export function Weights() {
           <div className="mt-4 rounded-lg border border-line bg-card p-4 text-center">
             <p className="text-sm text-muted">Evolução média</p>
             <PercentText percent={getAveragePercent(visibleItems)} className="text-4xl font-bold" />
-            <p className="text-sm text-muted">da primeira carga anotada até a atual</p>
+            <p className="mb-5 text-sm text-muted">da primeira carga anotada até a atual</p>
+            <WeeklyChart weeks={getWeeklyPercents(visibleItems, logs, todayText)} />
           </div>
 
           <h3 className="mt-8 mb-3 text-sm font-semibold tracking-wide text-muted">
@@ -155,7 +163,12 @@ export function Weights() {
                   </button>
 
                   {isOpen && (
-                    <ul className="border-t border-line px-4">
+                    <div className="border-t border-line px-4 pt-4">
+                      <WeeklyChart weeks={getWeeklyPercents(items, logs, todayText)} />
+                    </div>
+                  )}
+                  {isOpen && (
+                    <ul className="px-4 pt-2">
                       {items.map((item) => (
                         <li
                           key={item.workout_id + item.exercise_id}

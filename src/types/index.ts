@@ -41,6 +41,14 @@ export interface WorkoutExercise {
   position: number // ordem no treino
 }
 
+// Carga anotada em um dia (tabela weight_logs)
+export interface WeightLog {
+  workout_id: string
+  exercise_id: string
+  weight_kg: number
+  logged_on: string // "2027-01-03"
+}
+
 // Evolução da carga de um exercício em um treino (view weight_progress)
 export interface WeightProgress {
   workout_id: string
