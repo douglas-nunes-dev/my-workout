@@ -146,6 +146,10 @@ mesmo nome usando `ilike` (o `like` que não diferencia maiúsculas de minúscul
 curinga `%`: "Supino" não é bloqueado por existir "Supino reto". Na edição, o próprio
 exercício não conta. A regra está só no app (em `services/exercises.ts`), não no banco.
 
+**Conta nova já começa com exercícios:** um gatilho (*trigger*) no banco copia o nome e o grupo
+muscular dos exercícios da conta principal para quem se cadastra (`supabase/004-exercicios-para-novos-usuarios.sql`).
+É uma cópia: cada pessoa edita e exclui os seus. As observações não são copiadas.
+
 **Cardio:** não tem tabela própria. É um exercício com grupo muscular `Cardio`, adicionado
 por último no treino dos dias em que é feito, com **1 série** e a **duração no campo
 repetições** (ex.: "20 min" ou "20 min, inclinação 8").
